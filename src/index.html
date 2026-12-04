@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ValRes — Tactical Display & Resolution Utility</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0B0E14',
+            surface: '#131822',
+            surfaceHover: '#19202D',
+            panelBorder: '#1F2736',
+            crimson: '#FF4655',
+            emeraldActive: '#10B981',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .tactical-grid {
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .preview-viewport {
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0B0E14; }
+    ::-webkit-scrollbar-thumb { background: #1F2736; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #2D384D; }
+  </style>
+</head>
+<body class="bg-obsidian text-slate-100 w-screen h-screen overflow-hidden flex flex-col font-sans antialiased selection:bg-crimson/30 selection:text-white">
+
+  <div class="w-full h-full bg-obsidian border border-panelBorder flex flex-col overflow-hidden">
+
+    <!-- Top Header (Draggable) -->
+    <header data-tauri-drag-region class="bg-[#0E121A] border-b border-panelBorder px-5 py-3 flex items-center justify-between gap-3 select-none">
+      <div class="flex items-center gap-3 pointer-events-none">
+        <img src="valres-wordmark.png" alt="ValRes" class="h-8 w-auto object-contain rounded" />
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2 bg-surface border border-panelBorder px-3 py-1.5 rounded-lg">
+          <span class="w-2 h-2 rounded-full bg-emeraldActive animate-pulse"></span>
+          <span id="top-active-readout" class="font-mono text-xs sm:text-sm font-semibold text-slate-200">
+            Loading...
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5 pl-2 border-l border-panelBorder/80 text-slate-500">
+          <button type="button" onclick="minimizeWindow()" title="Minimize" class="w-7 h-7 rounded-md hover:bg-surfaceHover hover:text-slate-300 flex items-center justify-center transition-colors cursor-pointer">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+          <button type="button" onclick="hideToTray()" title="Hide to Tray" class="w-7 h-7 rounded-md hover:bg-crimson/20 hover:text-crimson flex items-center justify-center transition-colors cursor-pointer">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Hotkey Toggle Bar -->
+    <section class="bg-surface/60 border-b border-panelBorder px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-crimson" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+          </svg>
+          Hotkey Toggle
+        </span>
+
+        <div class="flex items-center gap-2 bg-obsidian border border-panelBorder px-2.5 py-1 rounded-lg font-mono text-xs">
+          <span id="pair-primary" class="text-emeraldActive font-semibold">1920×1080</span>
+          <span class="text-slate-500">⇄</span>
+          <span id="pair-secondary" class="text-crimson font-semibold">1440×1080</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="relative">
+          <select id="hotkey-select" aria-label="Hotkey Selection" class="appearance-none bg-obsidian hover:bg-surfaceHover border border-panelBorder text-slate-200 font-mono text-xs font-semibold pl-3 pr-7 py-1.5 rounded-lg cursor-pointer focus:outline-none focus:border-crimson transition-colors">
+            <option value="F9" selected>Key: F9</option>
+            <option value="F8">Key: F8</option>
+            <option value="F10">Key: F10</option>
+            <option value="F11">Key: F11</option>
+            <option value="Ctrl+Shift+R">Key: Ctrl+Shift+R</option>
+          </select>
+          <svg class="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </div>
+
+        <button type="button" onclick="triggerHotkeyToggle()" class="bg-crimson/15 hover:bg-crimson text-crimson hover:text-white border border-crimson/40 hover:border-crimson px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M7 10l5-6 5 6M17 14l-5 6-5-6"/>
+          </svg>
+          <span>Test Toggle</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Main Split-Pane Workspace -->
+    <main class="grid grid-cols-12 divide-x divide-panelBorder flex-1 min-h-0">
+
+      <!-- LEFT PANEL: Preview + Presets + Custom Resolution -->
+      <div class="col-span-7 p-5 flex flex-col justify-between gap-4 min-h-0">
+
+        <!-- Live Viewport Simulation -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Live Viewport Simulation</span>
+              <span id="preview-scaling-badge" class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-emeraldActive/15 text-emeraldActive border border-emeraldActive/30 font-semibold">
+                1:1 NATIVE SCALING
+              </span>
+            </div>
+            <span id="preview-hz-tag" class="text-[11px] font-mono text-slate-400">120 Hz</span>
+          </div>
+
+          <div class="relative w-full h-36 bg-[#07090D] border border-panelBorder rounded-xl p-3 flex items-center justify-center tactical-grid overflow-hidden">
+            <span class="absolute top-2 left-3 font-mono text-[10px] text-slate-600">PANEL: 16:9 PHYSICAL</span>
+
+            <div id="preview-viewport-box" class="preview-viewport relative h-full w-full bg-gradient-to-br from-surface via-[#161D2B] to-obsidian border-2 border-emeraldActive/80 rounded-lg flex flex-col items-center justify-center shadow-[0_0_25px_rgba(16,185,129,0.15)] overflow-hidden">
+              <div class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-35">
+                <div class="w-20 h-20 rounded-full border border-dashed border-slate-500 flex items-center justify-center">
+                  <div class="w-1.5 h-1.5 rounded-full bg-crimson"></div>
+                </div>
+                <div class="absolute w-full h-[1px] bg-slate-700/50"></div>
+                <div class="absolute h-full w-[1px] bg-slate-700/50"></div>
+              </div>
+
+              <div id="hitbox-sim" class="transition-all duration-300 px-3 py-1 rounded bg-obsidian/85 border border-panelBorder backdrop-blur-sm flex flex-col items-center z-10">
+                <span id="preview-res-title" class="font-mono text-base font-bold text-white tracking-tight">1920 × 1080</span>
+                <span id="preview-res-sub" class="font-mono text-[11px] text-emeraldActive font-medium">16:9 Native</span>
+              </div>
+
+              <div id="stretch-arrows" class="hidden absolute inset-x-3 flex items-center justify-between text-crimson/80 pointer-events-none">
+                <span class="font-mono text-xs font-bold">◀ STRETCH</span>
+                <span class="font-mono text-xs font-bold">STRETCH ▶</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Display Presets -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Display Presets</span>
+            <button type="button" onclick="handleRefresh()" class="flex items-center gap-1.5 text-xs font-medium text-slate-300 hover:text-white bg-surface hover:bg-surfaceHover border border-panelBorder px-2.5 py-1 rounded-lg transition-colors cursor-pointer">
+              <svg id="refresh-icon" class="w-3.5 h-3.5 text-slate-400 transition-transform duration-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/>
+                <path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>
+              </svg>
+              <span>Refresh</span>
+            </button>
+          </div>
+
+          <div id="resolution-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Custom Resolution Input -->
+        <div class="bg-surface/60 border border-panelBorder rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Custom Res</span>
+          <div class="flex items-center gap-2">
+            <input id="custom-w" type="number" min="640" max="7680" placeholder="1440" class="w-20 bg-obsidian border border-panelBorder rounded-lg px-2.5 py-1 font-mono text-xs text-white focus:outline-none focus:border-crimson" />
+            <span class="text-slate-500 font-mono text-xs">×</span>
+            <input id="custom-h" type="number" min="480" max="4320" placeholder="1080" class="w-20 bg-obsidian border border-panelBorder rounded-lg px-2.5 py-1 font-mono text-xs text-white focus:outline-none focus:border-crimson" />
+            <button type="button" onclick="applyCustomRes()" class="bg-crimson/15 hover:bg-crimson text-crimson hover:text-white border border-crimson/40 px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer">
+              Apply
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT SIDEBAR PANEL: Device Manager Monitors -->
+      <aside class="col-span-5 bg-[#0D1118] p-5 flex flex-col justify-between gap-4 min-h-0">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="3" width="20" height="14" rx="2"/>
+                <line x1="8" y1="21" x2="16" y2="21"/>
+                <line x1="12" y1="17" x2="12" y2="21"/>
+              </svg>
+              <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Device Manager Monitors</h2>
+            </div>
+            <span id="active-monitor-count" class="text-[11px] font-mono text-emeraldActive bg-emeraldActive/10 border border-emeraldActive/25 px-2 py-0.5 rounded">
+              0 Active
+            </span>
+          </div>
+
+          <p class="text-xs text-slate-400 mb-3 leading-relaxed">
+            Disable your secondary or internal display at the driver level for true stretched resolution without black bars.
+          </p>
+
+          <div id="monitors-container" class="space-y-3 max-h-72 overflow-y-auto pr-1"></div>
+        </div>
+
+        <div class="bg-surface/70 border border-panelBorder rounded-xl p-3 flex items-start gap-2.5">
+          <svg class="w-4 h-4 text-amber-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+          <p class="text-[11px] text-slate-400 leading-normal">
+            <span class="text-slate-200 font-semibold">Display Fail-Safe Active:</span> At least one physical output must remain enabled to prevent black-screen lockout.
+          </p>
+        </div>
+      </aside>
+
+    </main>
+
+    <!-- Bottom Status Bar -->
+    <footer class="bg-[#090C11] border-t border-panelBorder px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span id="status-dot" class="w-2 h-2 rounded-full bg-emeraldActive"></span>
+        <span id="bottom-status-text" class="text-xs font-mono font-medium text-emeraldActive">Ready</span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span class="hidden md:inline text-[11px] font-mono text-slate-500">
+          Press <kbd id="footer-kbd" class="px-1.5 py-0.5 bg-surface border border-panelBorder rounded text-slate-300">F9</kbd> anytime to toggle
+        </span>
+      </div>
+    </footer>
+
+  </div>
+
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    const { invoke } = window.__TAURI__.core;
+    const { getCurrentWindow } = window.__TAURI__.window;
+
+    function minimizeWindow() {
+      getCurrentWindow().minimize();
+    }
+
+    function hideToTray() {
+      getCurrentWindow().hide();
+    }
+
+    let displayState = null;
+    let monitorList = [];
+    let confirmingMonitorId = null;
+
+    async function init() {
+      document.getElementById('hotkey-select').addEventListener('change', async (e) => {
+        const key = e.target.value;
+        document.getElementById('footer-kbd').textContent = key;
+        const msg = await invoke('set_hotkey', { key });
+        showToast(msg, 'info');
+      });
+
+      await handleRefresh();
+    }
+
+    async function loadResolutions() {
+      try {
+        displayState = await invoke('get_resolutions');
+        renderResolutions();
+        updateStageAndBars();
+      } catch (e) {
+        showToast(String(e), 'warning');
+      }
+    }
+
+    async function loadHotkey() {
+      try {
+        const [key, w, h] = await invoke('get_hotkey_config');
+        document.getElementById('hotkey-select').value = key;
+        document.getElementById('footer-kbd').textContent = key;
+        document.getElementById('pair-secondary').textContent = `${w}×${h}`;
+      } catch (_) {}
+    }
+
+    async function loadMonitors() {
+      try {
+        monitorList = await invoke('list_monitors');
+        renderMonitors();
+      } catch (e) {
+        showToast(String(e), 'warning');
+      }
+    }
+
+    function renderResolutions() {
+      if (!displayState) return;
+      const container = document.getElementById('resolution-list');
+      container.innerHTML = '';
+
+      displayState.resolutions.forEach((res) => {
+        const isActive = res.active;
+        const isStretch = res.category === 'stretched';
+
+        let cardClasses = 'bg-surface hover:bg-surfaceHover border-panelBorder text-slate-200';
+        let indicatorDot = '<span class="w-2 h-2 rounded-full bg-slate-600"></span>';
+
+        if (isActive) {
+          if (isStretch) {
+            cardClasses = 'bg-crimson/12 border-crimson text-white shadow-[0_0_20px_rgba(255,70,85,0.16)]';
+            indicatorDot = '<span class="w-2 h-2 rounded-full bg-crimson animate-pulse"></span>';
+          } else {
+            cardClasses = 'bg-emeraldActive/12 border-emeraldActive text-white shadow-[0_0_20px_rgba(16,185,129,0.16)]';
+            indicatorDot = '<span class="w-2 h-2 rounded-full bg-emeraldActive animate-pulse"></span>';
+          }
+        }
+
+        const badgeHTML = isStretch
+          ? `<span class="text-[10px] font-mono font-bold tracking-wider px-1.5 py-0.5 rounded ${isActive ? 'bg-crimson text-white' : 'bg-crimson/15 text-crimson border border-crimson/30'}">STRETCH</span>`
+          : `<span class="text-[10px] font-mono font-semibold tracking-wider px-1.5 py-0.5 rounded ${isActive ? 'bg-emeraldActive text-obsidian' : 'bg-emeraldActive/15 text-emeraldActive border border-emeraldActive/30'}">${res.category.toUpperCase()}</span>`;
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.onclick = () => selectResolution(res.width, res.height);
+        card.className = `w-full text-left p-3 rounded-xl border transition-all duration-200 flex flex-col justify-between gap-1.5 cursor-pointer active:scale-[0.99] ${cardClasses}`;
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between w-full">
+            <div class="flex items-center gap-2">
+              ${indicatorDot}
+              <span class="font-mono text-sm font-bold tracking-tight">${res.width} × ${res.height}</span>
+            </div>
+            ${badgeHTML}
+          </div>
+          <div class="flex items-center justify-between w-full pl-4 text-xs font-mono text-slate-400">
+            <span>${res.aspect} • ${res.max_hz ? res.max_hz + 'Hz' : 'Default'}</span>
+            <span class="text-[11px] ${isActive ? 'text-slate-200 font-semibold' : 'text-slate-500'}">
+              ${isActive ? 'Active' : 'Select'}
+            </span>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    async function selectResolution(width, height) {
+      try {
+        const msg = await invoke('apply_resolution', { width, height });
+        await Promise.all([loadResolutions(), loadHotkey()]);
+        showToast(msg, (width === 1920 && height === 1080) ? 'success' : 'stretch');
+      } catch (e) {
+        showToast(String(e), 'warning');
+      }
+    }
+
+    async function applyCustomRes() {
+      const w = parseInt(document.getElementById('custom-w').value, 10);
+      const h = parseInt(document.getElementById('custom-h').value, 10);
+      if (!w || !h || w < 640 || h < 480) {
+        showToast('Enter a valid width (≥640) and height (≥480)', 'warning');
+        return;
+      }
+      await selectResolution(w, h);
+    }
+
+    async function triggerHotkeyToggle() {
+      if (!displayState) return;
+      const [, targetW, targetH] = await invoke('get_hotkey_config');
+      const isNative = displayState.current_width === 1920 && displayState.current_height === 1080;
+      if (isNative) {
+        await selectResolution(targetW, targetH);
+      } else {
+        await selectResolution(1920, 1080);
+      }
+    }
+
+    function updateStageAndBars() {
+      if (!displayState) return;
+      const w = displayState.current_width;
+      const h = displayState.current_height;
+      const hz = displayState.current_hz;
+      const isStretch = h === 1080 && w < 1920;
+
+      document.getElementById('top-active-readout').textContent = `${w} × ${h} @ ${hz}Hz`;
+      document.getElementById('preview-hz-tag').textContent = `${hz} Hz`;
+      document.getElementById('preview-res-title').textContent = `${w} × ${h}`;
+
+      const bottomStatus = document.getElementById('bottom-status-text');
+      const statusDot = document.getElementById('status-dot');
+      const viewportBox = document.getElementById('preview-viewport-box');
+      const scalingBadge = document.getElementById('preview-scaling-badge');
+      const previewSub = document.getElementById('preview-res-sub');
+      const stretchArrows = document.getElementById('stretch-arrows');
+      const hitboxSim = document.getElementById('hitbox-sim');
+
+      bottomStatus.textContent = `Now running ${w} × ${h} • ${hz}Hz`;
+
+      if (isStretch) {
+        bottomStatus.className = 'text-xs font-mono font-medium text-crimson';
+        statusDot.className = 'w-2 h-2 rounded-full bg-crimson';
+        viewportBox.className = 'preview-viewport relative h-full w-[78%] bg-gradient-to-br from-surface via-[#22151C] to-obsidian border-2 border-crimson/85 rounded-lg flex flex-col items-center justify-center shadow-[0_0_25px_rgba(255,70,85,0.2)] overflow-hidden';
+        scalingBadge.textContent = 'FULL-PANEL STRETCH';
+        scalingBadge.className = 'text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-crimson/15 text-crimson border border-crimson/30 font-semibold';
+        previewSub.textContent = 'Stretched • Fullscreen Fill';
+        previewSub.className = 'font-mono text-[11px] text-crimson font-medium';
+        stretchArrows.classList.remove('hidden');
+        hitboxSim.className = 'transition-all duration-300 px-3 py-1 rounded bg-obsidian/90 border border-crimson/40 backdrop-blur-sm flex flex-col items-center z-10 scale-x-110';
+      } else {
+        bottomStatus.className = 'text-xs font-mono font-medium text-emeraldActive';
+        statusDot.className = 'w-2 h-2 rounded-full bg-emeraldActive';
+        viewportBox.className = 'preview-viewport relative h-full w-full bg-gradient-to-br from-surface via-[#161D2B] to-obsidian border-2 border-emeraldActive/80 rounded-lg flex flex-col items-center justify-center shadow-[0_0_25px_rgba(16,185,129,0.15)] overflow-hidden';
+        scalingBadge.textContent = '1:1 NATIVE SCALING';
+        scalingBadge.className = 'text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-emeraldActive/15 text-emeraldActive border border-emeraldActive/30 font-semibold';
+        previewSub.textContent = 'Native Aspect Ratio';
+        previewSub.className = 'font-mono text-[11px] text-emeraldActive font-medium';
+        stretchArrows.classList.add('hidden');
+        hitboxSim.className = 'transition-all duration-300 px-3 py-1 rounded bg-obsidian/85 border border-panelBorder backdrop-blur-sm flex flex-col items-center z-10 scale-x-100';
+      }
+    }
+
+    function renderMonitors() {
+      const container = document.getElementById('monitors-container');
+      const countBadge = document.getElementById('active-monitor-count');
+      container.innerHTML = '';
+
+      const enabledCount = monitorList.filter(m => m.enabled).length;
+      countBadge.textContent = `${enabledCount} Active`;
+
+      monitorList.forEach((mon) => {
+        const isConfirming = confirmingMonitorId === mon.instance_id;
+        const card = document.createElement('div');
+        card.className = `p-3.5 rounded-xl border transition-all duration-200 ${
+          mon.enabled ? 'bg-surface border-panelBorder' : 'bg-obsidian/60 border-panelBorder/60 opacity-75'
+        }`;
+
+        const confirmHTML = isConfirming ? `
+          <div class="mt-3 pt-2.5 border-t border-panelBorder/80 flex items-center justify-between gap-2">
+            <span class="text-[11px] text-amber-400 font-medium">Disable display output?</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="cancelDisableMonitor()" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-surfaceHover hover:bg-slate-700 text-slate-300 cursor-pointer">Cancel</button>
+              <button type="button" onclick="confirmDisableMonitor('${mon.instance_id.replace(/\\/g, '\\\\')}')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-crimson hover:bg-red-500 text-white cursor-pointer">Confirm</button>
+            </div>
+          </div>
+        ` : '';
+
+        const escapedId = mon.instance_id.replace(/\\/g, '\\\\');
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-lg shrink-0 flex items-center justify-center mt-0.5 ${
+                mon.enabled ? 'bg-emeraldActive/15 text-emeraldActive border border-emeraldActive/30' : 'bg-slate-800/70 text-slate-500 border border-panelBorder'
+              }">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="2" y="3" width="20" height="14" rx="2"/>
+                  <line x1="8" y1="21" x2="16" y2="21"/>
+                  <line x1="12" y1="17" x2="12" y2="21"/>
+                </svg>
+              </div>
+              <div class="min-w-0">
+                <h3 class="text-xs sm:text-sm font-semibold text-white truncate">${mon.name}</h3>
+                <div class="flex items-center gap-1.5 mt-0.5">
+                  <span class="w-1.5 h-1.5 rounded-full ${mon.enabled ? 'bg-emeraldActive' : 'bg-slate-500'}"></span>
+                  <span class="text-[11px] font-medium ${mon.enabled ? 'text-emeraldActive' : 'text-slate-500'}">
+                    ${mon.enabled ? 'Enabled • Connected' : 'Disabled in Device Manager'}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <button type="button" role="switch" aria-checked="${mon.enabled}" onclick="handleMonitorToggle('${escapedId}', ${mon.enabled})" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${mon.enabled ? 'bg-emeraldActive' : 'bg-slate-700'}">
+              <span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${mon.enabled ? 'translate-x-5' : 'translate-x-0'}"></span>
+            </button>
+          </div>
+          <div class="mt-2.5 bg-obsidian/90 border border-panelBorder/80 rounded-lg px-2.5 py-1.5 overflow-x-auto">
+            <code class="font-mono text-[10px] text-slate-400 whitespace-nowrap select-all">${mon.instance_id}</code>
+          </div>
+          ${confirmHTML}
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    async function handleMonitorToggle(instanceId, currentlyEnabled) {
+      if (!currentlyEnabled) {
+        try {
+          const msg = await invoke('toggle_monitor', { instanceId, enable: true });
+          showToast(msg, 'success');
+          await handleRefresh();
+        } catch (e) {
+          showToast(String(e), 'warning');
+        }
+        return;
+      }
+
+      if (monitorList.filter(m => m.enabled).length <= 1) {
+        showToast('Safety Lock: Cannot disable your only active display output.', 'warning');
+        return;
+      }
+
+      confirmingMonitorId = instanceId;
+      renderMonitors();
+    }
+
+    function cancelDisableMonitor() {
+      confirmingMonitorId = null;
+      renderMonitors();
+    }
+
+    async function confirmDisableMonitor(instanceId) {
+      confirmingMonitorId = null;
+      try {
+        const msg = await invoke('toggle_monitor', { instanceId, enable: false });
+        showToast(msg, 'stretch');
+        await handleRefresh();
+      } catch (e) {
+        showToast(String(e), 'warning');
+      }
+    }
+
+    async function handleRefresh() {
+      const icon = document.getElementById('refresh-icon');
+      icon.classList.add('rotate-[360deg]');
+      setTimeout(() => icon.classList.remove('rotate-[360deg]'), 550);
+      await Promise.all([loadResolutions(), loadMonitors(), loadHotkey()]);
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const accentColors = {
+        success: 'border-emeraldActive/50 text-emeraldActive',
+        stretch: 'border-crimson/50 text-crimson',
+        warning: 'border-amber-400/50 text-amber-400',
+        info: 'border-slate-600 text-slate-200'
+      };
+      const dotColors = {
+        success: 'bg-emeraldActive',
+        stretch: 'bg-crimson',
+        warning: 'bg-amber-400',
+        info: 'bg-sky-400'
+      };
+      toast.className = `bg-surface/95 backdrop-blur-md border ${accentColors[type] || accentColors.info} px-3.5 py-2.5 rounded-xl shadow-2xl flex items-center gap-2.5 text-xs font-medium transition-all duration-300 translate-y-2 opacity-0`;
+      toast.innerHTML = `<span class="w-2 h-2 rounded-full shrink-0 ${dotColors[type] || dotColors.info}"></span><span class="text-slate-100">${message}</span>`;
+      container.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2600);
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
