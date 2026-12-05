@@ -2,6 +2,10 @@
 
 A lightweight, open-source Windows **Valorant True Stretch** & display resolution utility built with **Rust** and **Tauri**.
 
+<p align="center">
+  <img src="src/menu_valres.png" alt="ValRes UI" width="760" />
+</p>
+
 ---
 
 ## Features
