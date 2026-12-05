@@ -1,257 +1,644 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ValRes — Tactical Display & Resolution Utility</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-          colors: {
-            obsidian: '#0B0E14',
-            surface: '#131822',
-            surfaceHover: '#19202D',
-            panelBorder: '#1F2736',
-            crimson: '#FF4655',
-            emeraldActive: '#10B981',
-          }
-        }
-      }
-    }
-  </script>
+  <title>ValRes</title>
   <style>
-    .tactical-grid {
+    :root {
+      --obsidian: #0B0E14;
+      --header: #0E121A;
+      --footer: #090C11;
+      --aside: #0D1118;
+      --surface: #131822;
+      --surface-hover: #19202D;
+      --border: #1F2736;
+      --crimson: #FF4655;
+      --emerald: #10B981;
+      --amber: #FBBF24;
+      --text: #F1F5F9;
+      --muted: #94A3B8;
+      --dim: #64748B;
+      --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "Cascadia Code", "Consolas", "JetBrains Mono", monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--obsidian);
+      color: var(--text);
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+    .app-shell {
+      width: 100%;
+      height: 100%;
+      background: var(--obsidian);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      background: var(--header);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; pointer-events: none; }
+    .brand img { height: 32px; width: auto; object-fit: contain; border-radius: 4px; }
+    .header-right { display: flex; align-items: center; gap: 12px; }
+    .readout-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: #E2E8F0;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--emerald); }
+    .dot.pulse { animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    .win-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-left: 10px;
+      border-left: 1px solid var(--border);
+    }
+    .win-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--dim);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .win-btn:hover { background: var(--surface-hover); color: #CBD5E1; }
+    .win-btn.close:hover { background: rgba(255, 70, 85, 0.2); color: var(--crimson); }
+
+    .hotkey-bar {
+      background: rgba(19, 24, 34, 0.6);
+      border-bottom: 1px solid var(--border);
+      padding: 9px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .hotkey-left { display: flex; align-items: center; gap: 10px; }
+    .section-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pair-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--obsidian);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .text-emerald { color: var(--emerald); }
+    .text-crimson { color: var(--crimson); }
+    .text-dim { color: var(--dim); }
+    .hotkey-right { display: flex; align-items: center; gap: 8px; }
+    select.key-select {
+      background: var(--obsidian);
+      border: 1px solid var(--border);
+      color: #E2E8F0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      outline: none;
+    }
+    select.key-select:hover { background: var(--surface-hover); }
+    select.key-select:focus { border-color: var(--crimson); }
+    .btn-crimson {
+      background: rgba(255, 70, 85, 0.15);
+      border: 1px solid rgba(255, 70, 85, 0.4);
+      color: var(--crimson);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-crimson:hover { background: var(--crimson); color: #fff; border-color: var(--crimson); }
+
+    main {
+      display: grid;
+      grid-template-columns: 7fr 5fr;
+      flex: 1;
+      min-height: 0;
+    }
+    .left-pane {
+      padding: 18px 20px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      min-height: 0;
+    }
+    .right-pane {
+      background: var(--aside);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      min-height: 0;
+    }
+    .row-between { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 4px;
+    }
+    .badge-emerald { background: rgba(16, 185, 129, 0.15); color: var(--emerald); border: 1px solid rgba(16, 185, 129, 0.3); }
+    .badge-crimson { background: rgba(255, 70, 85, 0.15); color: var(--crimson); border: 1px solid rgba(255, 70, 85, 0.3); }
+    .badge-solid-emerald { background: var(--emerald); color: var(--obsidian); }
+    .badge-solid-crimson { background: var(--crimson); color: #fff; }
+
+    .stage-frame {
+      position: relative;
+      width: 100%;
+      height: 132px;
+      background: #07090D;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       background-image:
         linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
         linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
       background-size: 20px 20px;
+      overflow: hidden;
     }
-    .preview-viewport {
+    .stage-label {
+      position: absolute;
+      top: 8px;
+      left: 12px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: #475569;
+    }
+    .viewport-box {
+      position: relative;
+      height: 100%;
+      width: 100%;
+      border-radius: 8px;
+      border: 2px solid rgba(16, 185, 129, 0.8);
+      background: linear-gradient(135deg, var(--surface), #161D2B, var(--obsidian));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 25px rgba(16, 185, 129, 0.15);
       transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
     }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #0B0E14; }
-    ::-webkit-scrollbar-thumb { background: #1F2736; border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #2D384D; }
+    .viewport-box.stretched {
+      width: 78%;
+      border-color: rgba(255, 70, 85, 0.85);
+      background: linear-gradient(135deg, var(--surface), #22151C, var(--obsidian));
+      box-shadow: 0 0 25px rgba(255, 70, 85, 0.2);
+    }
+    .hitbox-sim {
+      padding: 5px 14px;
+      border-radius: 6px;
+      background: rgba(11, 14, 20, 0.88);
+      border: 1px solid var(--border);
+      text-align: center;
+      z-index: 2;
+      transition: transform 0.3s;
+    }
+    .viewport-box.stretched .hitbox-sim { transform: scaleX(1.1); border-color: rgba(255, 70, 85, 0.4); }
+    .sim-title { font-family: var(--font-mono); font-size: 16px; font-weight: 700; color: #fff; }
+    .sim-sub { font-family: var(--font-mono); font-size: 11px; color: var(--emerald); margin-top: 2px; }
+    .viewport-box.stretched .sim-sub { color: var(--crimson); }
+    .stretch-arrows {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      display: none;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: rgba(255, 70, 85, 0.8);
+      pointer-events: none;
+    }
+    .viewport-box.stretched .stretch-arrows { display: flex; }
+
+    .btn-refresh {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #CBD5E1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .btn-refresh:hover { background: var(--surface-hover); color: #fff; }
+    .res-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      max-height: 175px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .res-card {
+      position: relative;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: #E2E8F0;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: all 0.15s;
+    }
+    .res-card:hover { background: var(--surface-hover); }
+    .res-card.active-native {
+      background: rgba(16, 185, 129, 0.12);
+      border-color: var(--emerald);
+      color: #fff;
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.15);
+    }
+    .res-card.active-stretch {
+      background: rgba(255, 70, 85, 0.12);
+      border-color: var(--crimson);
+      color: #fff;
+      box-shadow: 0 0 18px rgba(255, 70, 85, 0.15);
+    }
+    .res-top { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+    .res-name-wrap { display: flex; align-items: center; gap: 7px; font-family: var(--font-mono); font-size: 13.5px; font-weight: 700; }
+    .res-meta { display: flex; align-items: center; justify-content: space-between; width: 100%; padding-left: 15px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+    .del-custom {
+      margin-left: 6px;
+      background: transparent;
+      border: none;
+      color: var(--dim);
+      font-size: 12px;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+    .del-custom:hover { color: var(--crimson); }
+
+    .custom-bar {
+      background: rgba(19, 24, 34, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .custom-inputs { display: flex; align-items: center; gap: 6px; }
+    .custom-inputs input {
+      width: 74px;
+      background: var(--obsidian);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #fff;
+      outline: none;
+    }
+    .custom-inputs input:focus { border-color: var(--crimson); }
+    .btn-save {
+      background: var(--surface-hover);
+      border: 1px solid var(--border);
+      color: #E2E8F0;
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-save:hover { border-color: var(--emerald); color: var(--emerald); }
+
+    .aside-desc { font-size: 12px; color: var(--muted); line-height: 1.5; margin-bottom: 12px; }
+    .monitors-list { display: flex; flex-direction: column; gap: 10px; max-height: 290px; overflow-y: auto; padding-right: 4px; }
+    .mon-card {
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      transition: opacity 0.2s;
+    }
+    .mon-card.disabled { background: rgba(11, 14, 20, 0.6); opacity: 0.75; }
+    .mon-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .mon-info { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+    .mon-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    .mon-card.disabled .mon-icon { background: #1E293B; color: var(--dim); border-color: var(--border); }
+    .mon-name { font-size: 13px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mon-status { display: flex; align-items: center; gap: 6px; font-size: 11px; margin-top: 2px; color: var(--emerald); }
+    .mon-card.disabled .mon-status { color: var(--dim); }
+    .mon-id-box {
+      margin-top: 10px;
+      background: rgba(11, 14, 20, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 10px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .switch {
+      position: relative;
+      width: 42px;
+      height: 22px;
+      border-radius: 999px;
+      border: none;
+      background: #334155;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.2s;
+    }
+    .switch.on { background: var(--emerald); }
+    .switch-knob {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.2s;
+    }
+    .switch.on .switch-knob { transform: translateX(20px); }
+    .confirm-row {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--amber);
+    }
+    .confirm-btns { display: flex; gap: 6px; }
+    .btn-xs { padding: 4px 10px; border-radius: 6px; border: none; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .btn-cancel { background: var(--surface-hover); color: #CBD5E1; }
+    .btn-confirm { background: var(--crimson); color: #fff; }
+
+    .safety-card {
+      background: rgba(19, 24, 34, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    footer {
+      background: var(--footer);
+      border-top: 1px solid var(--border);
+      padding: 9px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .footer-left { display: flex; align-items: center; gap: 8px; }
+    .kbd { padding: 2px 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: #CBD5E1; }
+
+    #toast-container {
+      position: fixed;
+      bottom: 42px;
+      right: 16px;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .toast {
+      background: rgba(19, 24, 34, 0.96);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: var(--obsidian); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
   </style>
 </head>
-<body class="bg-obsidian text-slate-100 w-screen h-screen overflow-hidden flex flex-col font-sans antialiased selection:bg-crimson/30 selection:text-white">
-
-  <div class="w-full h-full bg-obsidian border border-panelBorder flex flex-col overflow-hidden">
-
-    <!-- Top Header (Draggable) -->
-    <header data-tauri-drag-region class="bg-[#0E121A] border-b border-panelBorder px-5 py-3 flex items-center justify-between gap-3 select-none">
-      <div class="flex items-center gap-3 pointer-events-none">
-        <img src="valres-wordmark.png" alt="ValRes" class="h-8 w-auto object-contain rounded" />
+<body>
+  <div class="app-shell">
+    <header data-tauri-drag-region>
+      <div class="brand">
+        <img src="valres-wordmark.png" alt="ValRes" />
       </div>
-
-      <div class="flex items-center gap-3">
-        <div class="flex items-center gap-2 bg-surface border border-panelBorder px-3 py-1.5 rounded-lg">
-          <span class="w-2 h-2 rounded-full bg-emeraldActive animate-pulse"></span>
-          <span id="top-active-readout" class="font-mono text-xs sm:text-sm font-semibold text-slate-200">
-            Loading...
-          </span>
+      <div class="header-right">
+        <div class="readout-pill">
+          <span class="dot pulse"></span>
+          <span id="top-active-readout">Loading...</span>
         </div>
-
-        <div class="flex items-center gap-1.5 pl-2 border-l border-panelBorder/80 text-slate-500">
-          <button type="button" onclick="minimizeWindow()" title="Minimize" class="w-7 h-7 rounded-md hover:bg-surfaceHover hover:text-slate-300 flex items-center justify-center transition-colors cursor-pointer">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <div class="win-controls">
+          <button type="button" class="win-btn" onclick="minimizeWindow()" title="Minimize">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
           </button>
-          <button type="button" onclick="hideToTray()" title="Hide to Tray" class="w-7 h-7 rounded-md hover:bg-crimson/20 hover:text-crimson flex items-center justify-center transition-colors cursor-pointer">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <button type="button" class="win-btn close" onclick="hideToTray()" title="Hide to Tray">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
       </div>
     </header>
 
-    <!-- Hotkey Toggle Bar -->
-    <section class="bg-surface/60 border-b border-panelBorder px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5 flex-wrap">
-        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-          <svg class="w-3.5 h-3.5 text-crimson" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
-          </svg>
+    <section class="hotkey-bar">
+      <div class="hotkey-left">
+        <span class="section-title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF4655" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
           Hotkey Toggle
         </span>
-
-        <div class="flex items-center gap-2 bg-obsidian border border-panelBorder px-2.5 py-1 rounded-lg font-mono text-xs">
-          <span id="pair-primary" class="text-emeraldActive font-semibold">1920×1080</span>
-          <span class="text-slate-500">⇄</span>
-          <span id="pair-secondary" class="text-crimson font-semibold">1440×1080</span>
+        <div class="pair-pill">
+          <span class="text-emerald">1920×1080</span>
+          <span class="text-dim">⇄</span>
+          <span id="pair-secondary" class="text-crimson">1440×1080</span>
         </div>
       </div>
-
-      <div class="flex items-center gap-2">
-        <div class="relative">
-          <select id="hotkey-select" aria-label="Hotkey Selection" class="appearance-none bg-obsidian hover:bg-surfaceHover border border-panelBorder text-slate-200 font-mono text-xs font-semibold pl-3 pr-7 py-1.5 rounded-lg cursor-pointer focus:outline-none focus:border-crimson transition-colors">
-            <option value="F9" selected>Key: F9</option>
-            <option value="F8">Key: F8</option>
-            <option value="F10">Key: F10</option>
-            <option value="F11">Key: F11</option>
-            <option value="Ctrl+Shift+R">Key: Ctrl+Shift+R</option>
-          </select>
-          <svg class="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="6 9 12 15 18 9"/>
-          </svg>
-        </div>
-
-        <button type="button" onclick="triggerHotkeyToggle()" class="bg-crimson/15 hover:bg-crimson text-crimson hover:text-white border border-crimson/40 hover:border-crimson px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer">
-          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <path d="M7 10l5-6 5 6M17 14l-5 6-5-6"/>
-          </svg>
+      <div class="hotkey-right">
+        <select id="hotkey-select" class="key-select" aria-label="Hotkey Selection">
+          <option value="F9" selected>Key: F9</option>
+          <option value="F8">Key: F8</option>
+          <option value="F10">Key: F10</option>
+          <option value="F11">Key: F11</option>
+          <option value="Ctrl+Shift+R">Key: Ctrl+Shift+R</option>
+        </select>
+        <button type="button" class="btn-crimson" onclick="triggerHotkeyToggle()">
           <span>Test Toggle</span>
         </button>
       </div>
     </section>
 
-    <!-- Main Split-Pane Workspace -->
-    <main class="grid grid-cols-12 divide-x divide-panelBorder flex-1 min-h-0">
-
-      <!-- LEFT PANEL: Preview + Presets + Custom Resolution -->
-      <div class="col-span-7 p-5 flex flex-col justify-between gap-4 min-h-0">
-
-        <!-- Live Viewport Simulation -->
+    <main>
+      <div class="left-pane">
         <div>
-          <div class="flex items-center justify-between mb-2">
-            <div class="flex items-center gap-2">
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Live Viewport Simulation</span>
-              <span id="preview-scaling-badge" class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-emeraldActive/15 text-emeraldActive border border-emeraldActive/30 font-semibold">
-                1:1 NATIVE SCALING
-              </span>
+          <div class="row-between">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="section-title">Live Viewport Simulation</span>
+              <span id="preview-scaling-badge" class="badge badge-emerald">1:1 NATIVE SCALING</span>
             </div>
-            <span id="preview-hz-tag" class="text-[11px] font-mono text-slate-400">120 Hz</span>
+            <span id="preview-hz-tag" style="font-family:var(--font-mono);font-size:11px;color:var(--muted);">120 Hz</span>
           </div>
-
-          <div class="relative w-full h-36 bg-[#07090D] border border-panelBorder rounded-xl p-3 flex items-center justify-center tactical-grid overflow-hidden">
-            <span class="absolute top-2 left-3 font-mono text-[10px] text-slate-600">PANEL: 16:9 PHYSICAL</span>
-
-            <div id="preview-viewport-box" class="preview-viewport relative h-full w-full bg-gradient-to-br from-surface via-[#161D2B] to-obsidian border-2 border-emeraldActive/80 rounded-lg flex flex-col items-center justify-center shadow-[0_0_25px_rgba(16,185,129,0.15)] overflow-hidden">
-              <div class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-35">
-                <div class="w-20 h-20 rounded-full border border-dashed border-slate-500 flex items-center justify-center">
-                  <div class="w-1.5 h-1.5 rounded-full bg-crimson"></div>
-                </div>
-                <div class="absolute w-full h-[1px] bg-slate-700/50"></div>
-                <div class="absolute h-full w-[1px] bg-slate-700/50"></div>
+          <div class="stage-frame">
+            <span class="stage-label">PANEL: 16:9 PHYSICAL</span>
+            <div id="preview-viewport-box" class="viewport-box">
+              <div class="hitbox-sim">
+                <div id="preview-res-title" class="sim-title">1920 × 1080</div>
+                <div id="preview-res-sub" class="sim-sub">Native Aspect Ratio</div>
               </div>
-
-              <div id="hitbox-sim" class="transition-all duration-300 px-3 py-1 rounded bg-obsidian/85 border border-panelBorder backdrop-blur-sm flex flex-col items-center z-10">
-                <span id="preview-res-title" class="font-mono text-base font-bold text-white tracking-tight">1920 × 1080</span>
-                <span id="preview-res-sub" class="font-mono text-[11px] text-emeraldActive font-medium">16:9 Native</span>
-              </div>
-
-              <div id="stretch-arrows" class="hidden absolute inset-x-3 flex items-center justify-between text-crimson/80 pointer-events-none">
-                <span class="font-mono text-xs font-bold">◀ STRETCH</span>
-                <span class="font-mono text-xs font-bold">STRETCH ▶</span>
+              <div class="stretch-arrows">
+                <span>◀ STRETCH</span>
+                <span>STRETCH ▶</span>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Display Presets -->
         <div>
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Display Presets</span>
-            <button type="button" onclick="handleRefresh()" class="flex items-center gap-1.5 text-xs font-medium text-slate-300 hover:text-white bg-surface hover:bg-surfaceHover border border-panelBorder px-2.5 py-1 rounded-lg transition-colors cursor-pointer">
-              <svg id="refresh-icon" class="w-3.5 h-3.5 text-slate-400 transition-transform duration-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/>
-                <path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>
-              </svg>
-              <span>Refresh</span>
-            </button>
+          <div class="row-between">
+            <span class="section-title">Display Presets</span>
+            <button type="button" class="btn-refresh" onclick="handleRefresh()">Refresh</button>
           </div>
-
-          <div id="resolution-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1"></div>
+          <div id="resolution-list" class="res-grid"></div>
         </div>
 
-        <!-- Custom Resolution Input -->
-        <div class="bg-surface/60 border border-panelBorder rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
-          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Custom Res</span>
-          <div class="flex items-center gap-2">
-            <input id="custom-w" type="number" min="640" max="7680" placeholder="1440" class="w-20 bg-obsidian border border-panelBorder rounded-lg px-2.5 py-1 font-mono text-xs text-white focus:outline-none focus:border-crimson" />
-            <span class="text-slate-500 font-mono text-xs">×</span>
-            <input id="custom-h" type="number" min="480" max="4320" placeholder="1080" class="w-20 bg-obsidian border border-panelBorder rounded-lg px-2.5 py-1 font-mono text-xs text-white focus:outline-none focus:border-crimson" />
-            <button type="button" onclick="applyCustomRes()" class="bg-crimson/15 hover:bg-crimson text-crimson hover:text-white border border-crimson/40 px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer">
-              Apply
-            </button>
+        <div class="custom-bar">
+          <span class="section-title">Custom Res</span>
+          <div class="custom-inputs">
+            <input id="custom-w" type="number" min="640" max="7680" placeholder="1440" />
+            <span style="color:var(--dim);font-family:var(--font-mono);font-size:12px;">×</span>
+            <input id="custom-h" type="number" min="480" max="4320" placeholder="1080" />
+            <button type="button" class="btn-save" onclick="saveCustomRes()">Save</button>
+            <button type="button" class="btn-crimson" onclick="applyCustomRes()">Apply</button>
           </div>
         </div>
       </div>
 
-      <!-- RIGHT SIDEBAR PANEL: Device Manager Monitors -->
-      <aside class="col-span-5 bg-[#0D1118] p-5 flex flex-col justify-between gap-4 min-h-0">
+      <aside class="right-pane">
         <div>
-          <div class="flex items-center justify-between mb-3">
-            <div class="flex items-center gap-2">
-              <svg class="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="2" y="3" width="20" height="14" rx="2"/>
-                <line x1="8" y1="21" x2="16" y2="21"/>
-                <line x1="12" y1="17" x2="12" y2="21"/>
-              </svg>
-              <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Device Manager Monitors</h2>
-            </div>
-            <span id="active-monitor-count" class="text-[11px] font-mono text-emeraldActive bg-emeraldActive/10 border border-emeraldActive/25 px-2 py-0.5 rounded">
-              0 Active
-            </span>
+          <div class="row-between" style="margin-bottom:10px;">
+            <span class="section-title">Device Manager Monitors</span>
+            <span id="active-monitor-count" class="badge badge-emerald">0 Active</span>
           </div>
-
-          <p class="text-xs text-slate-400 mb-3 leading-relaxed">
+          <p class="aside-desc">
             Disable your secondary or internal display at the driver level for true stretched resolution without black bars.
           </p>
-
-          <div id="monitors-container" class="space-y-3 max-h-72 overflow-y-auto pr-1"></div>
+          <div id="monitors-container" class="monitors-list"></div>
         </div>
 
-        <div class="bg-surface/70 border border-panelBorder rounded-xl p-3 flex items-start gap-2.5">
-          <svg class="w-4 h-4 text-amber-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <div class="safety-card">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" style="flex-shrink:0;margin-top:2px;">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
           </svg>
-          <p class="text-[11px] text-slate-400 leading-normal">
-            <span class="text-slate-200 font-semibold">Display Fail-Safe Active:</span> At least one physical output must remain enabled to prevent black-screen lockout.
-          </p>
+          <div>
+            <strong style="color:#E2E8F0;">Display Fail-Safe Active:</strong> At least one physical output must remain enabled to prevent black-screen lockout.
+          </div>
         </div>
       </aside>
-
     </main>
 
-    <!-- Bottom Status Bar -->
-    <footer class="bg-[#090C11] border-t border-panelBorder px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5">
-        <span id="status-dot" class="w-2 h-2 rounded-full bg-emeraldActive"></span>
-        <span id="bottom-status-text" class="text-xs font-mono font-medium text-emeraldActive">Ready</span>
+    <footer>
+      <div class="footer-left">
+        <span id="status-dot" class="dot"></span>
+        <span id="bottom-status-text" class="text-emerald">Ready</span>
       </div>
-
-      <div class="flex items-center gap-3">
-        <span class="hidden md:inline text-[11px] font-mono text-slate-500">
-          Press <kbd id="footer-kbd" class="px-1.5 py-0.5 bg-surface border border-panelBorder rounded text-slate-300">F9</kbd> anytime to toggle
-        </span>
+      <div style="color:var(--dim);font-size:11px;">
+        Press <span id="footer-kbd" class="kbd">F9</span> anytime to toggle
       </div>
     </footer>
-
   </div>
 
-  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toast-container"></div>
 
   <script>
     const { invoke } = window.__TAURI__.core;
     const { getCurrentWindow } = window.__TAURI__.window;
 
-    function minimizeWindow() {
-      getCurrentWindow().minimize();
-    }
+    // Disable right-click context menu
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    function hideToTray() {
-      getCurrentWindow().hide();
-    }
+    function minimizeWindow() { getCurrentWindow().minimize(); }
+    function hideToTray() { getCurrentWindow().hide(); }
 
     let displayState = null;
     let monitorList = [];
@@ -264,7 +651,6 @@
         const msg = await invoke('set_hotkey', { key });
         showToast(msg, 'info');
       });
-
       await handleRefresh();
     }
 
@@ -305,41 +691,30 @@
         const isActive = res.active;
         const isStretch = res.category === 'stretched';
 
-        let cardClasses = 'bg-surface hover:bg-surfaceHover border-panelBorder text-slate-200';
-        let indicatorDot = '<span class="w-2 h-2 rounded-full bg-slate-600"></span>';
-
-        if (isActive) {
-          if (isStretch) {
-            cardClasses = 'bg-crimson/12 border-crimson text-white shadow-[0_0_20px_rgba(255,70,85,0.16)]';
-            indicatorDot = '<span class="w-2 h-2 rounded-full bg-crimson animate-pulse"></span>';
-          } else {
-            cardClasses = 'bg-emeraldActive/12 border-emeraldActive text-white shadow-[0_0_20px_rgba(16,185,129,0.16)]';
-            indicatorDot = '<span class="w-2 h-2 rounded-full bg-emeraldActive animate-pulse"></span>';
-          }
-        }
-
-        const badgeHTML = isStretch
-          ? `<span class="text-[10px] font-mono font-bold tracking-wider px-1.5 py-0.5 rounded ${isActive ? 'bg-crimson text-white' : 'bg-crimson/15 text-crimson border border-crimson/30'}">STRETCH</span>`
-          : `<span class="text-[10px] font-mono font-semibold tracking-wider px-1.5 py-0.5 rounded ${isActive ? 'bg-emeraldActive text-obsidian' : 'bg-emeraldActive/15 text-emeraldActive border border-emeraldActive/30'}">${res.category.toUpperCase()}</span>`;
-
-        const card = document.createElement('button');
-        card.type = 'button';
+        const card = document.createElement('div');
+        card.className = 'res-card' + (isActive ? (isStretch ? ' active-stretch' : ' active-native') : '');
         card.onclick = () => selectResolution(res.width, res.height);
-        card.className = `w-full text-left p-3 rounded-xl border transition-all duration-200 flex flex-col justify-between gap-1.5 cursor-pointer active:scale-[0.99] ${cardClasses}`;
+
+        const dotColor = isActive ? (isStretch ? '#FF4655' : '#10B981') : '#475569';
+        const badgeClass = isStretch
+          ? (isActive ? 'badge badge-solid-crimson' : 'badge badge-crimson')
+          : (isActive ? 'badge badge-solid-emerald' : 'badge badge-emerald');
+        const badgeText = isStretch ? 'STRETCH' : (res.custom ? 'CUSTOM' : res.category.toUpperCase());
 
         card.innerHTML = `
-          <div class="flex items-center justify-between w-full">
-            <div class="flex items-center gap-2">
-              ${indicatorDot}
-              <span class="font-mono text-sm font-bold tracking-tight">${res.width} × ${res.height}</span>
+          <div class="res-top">
+            <div class="res-name-wrap">
+              <span style="width:8px;height:8px;border-radius:50%;background:${dotColor};"></span>
+              <span>${res.width} × ${res.height}</span>
             </div>
-            ${badgeHTML}
+            <div style="display:flex;align-items:center;">
+              <span class="${badgeClass}">${badgeText}</span>
+              ${res.custom ? `<button type="button" class="del-custom" title="Remove" onclick="event.stopPropagation(); removeCustom(${res.width}, ${res.height})">×</button>` : ''}
+            </div>
           </div>
-          <div class="flex items-center justify-between w-full pl-4 text-xs font-mono text-slate-400">
-            <span>${res.aspect} • ${res.max_hz ? res.max_hz + 'Hz' : 'Default'}</span>
-            <span class="text-[11px] ${isActive ? 'text-slate-200 font-semibold' : 'text-slate-500'}">
-              ${isActive ? 'Active' : 'Select'}
-            </span>
+          <div class="res-meta">
+            <span>${res.aspect} • ${res.max_hz ? res.max_hz + 'Hz' : 'Custom'}</span>
+            <span>${isActive ? 'Active' : 'Select'}</span>
           </div>
         `;
         container.appendChild(card);
@@ -351,6 +726,32 @@
         const msg = await invoke('apply_resolution', { width, height });
         await Promise.all([loadResolutions(), loadHotkey()]);
         showToast(msg, (width === 1920 && height === 1080) ? 'success' : 'stretch');
+      } catch (e) {
+        showToast(String(e), 'warning');
+      }
+    }
+
+    async function saveCustomRes() {
+      const w = parseInt(document.getElementById('custom-w').value, 10);
+      const h = parseInt(document.getElementById('custom-h').value, 10);
+      if (!w || !h || w < 640 || h < 480) {
+        showToast('Enter a valid width (≥640) and height (≥480)', 'warning');
+        return;
+      }
+      try {
+        const msg = await invoke('save_custom_resolution', { width: w, height: h });
+        await loadResolutions();
+        showToast(msg, 'success');
+      } catch (e) {
+        showToast(String(e), 'warning');
+      }
+    }
+
+    async function removeCustom(width, height) {
+      try {
+        const msg = await invoke('remove_custom_resolution', { width, height });
+        await loadResolutions();
+        showToast(msg, 'info');
       } catch (e) {
         showToast(String(e), 'warning');
       }
@@ -370,11 +771,7 @@
       if (!displayState) return;
       const [, targetW, targetH] = await invoke('get_hotkey_config');
       const isNative = displayState.current_width === 1920 && displayState.current_height === 1080;
-      if (isNative) {
-        await selectResolution(targetW, targetH);
-      } else {
-        await selectResolution(1920, 1080);
-      }
+      await selectResolution(isNative ? targetW : 1920, isNative ? targetH : 1080);
     }
 
     function updateStageAndBars() {
@@ -393,31 +790,23 @@
       const viewportBox = document.getElementById('preview-viewport-box');
       const scalingBadge = document.getElementById('preview-scaling-badge');
       const previewSub = document.getElementById('preview-res-sub');
-      const stretchArrows = document.getElementById('stretch-arrows');
-      const hitboxSim = document.getElementById('hitbox-sim');
 
       bottomStatus.textContent = `Now running ${w} × ${h} • ${hz}Hz`;
 
       if (isStretch) {
-        bottomStatus.className = 'text-xs font-mono font-medium text-crimson';
-        statusDot.className = 'w-2 h-2 rounded-full bg-crimson';
-        viewportBox.className = 'preview-viewport relative h-full w-[78%] bg-gradient-to-br from-surface via-[#22151C] to-obsidian border-2 border-crimson/85 rounded-lg flex flex-col items-center justify-center shadow-[0_0_25px_rgba(255,70,85,0.2)] overflow-hidden';
+        bottomStatus.className = 'text-crimson';
+        statusDot.style.background = '#FF4655';
+        viewportBox.className = 'viewport-box stretched';
         scalingBadge.textContent = 'FULL-PANEL STRETCH';
-        scalingBadge.className = 'text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-crimson/15 text-crimson border border-crimson/30 font-semibold';
+        scalingBadge.className = 'badge badge-crimson';
         previewSub.textContent = 'Stretched • Fullscreen Fill';
-        previewSub.className = 'font-mono text-[11px] text-crimson font-medium';
-        stretchArrows.classList.remove('hidden');
-        hitboxSim.className = 'transition-all duration-300 px-3 py-1 rounded bg-obsidian/90 border border-crimson/40 backdrop-blur-sm flex flex-col items-center z-10 scale-x-110';
       } else {
-        bottomStatus.className = 'text-xs font-mono font-medium text-emeraldActive';
-        statusDot.className = 'w-2 h-2 rounded-full bg-emeraldActive';
-        viewportBox.className = 'preview-viewport relative h-full w-full bg-gradient-to-br from-surface via-[#161D2B] to-obsidian border-2 border-emeraldActive/80 rounded-lg flex flex-col items-center justify-center shadow-[0_0_25px_rgba(16,185,129,0.15)] overflow-hidden';
+        bottomStatus.className = 'text-emerald';
+        statusDot.style.background = '#10B981';
+        viewportBox.className = 'viewport-box';
         scalingBadge.textContent = '1:1 NATIVE SCALING';
-        scalingBadge.className = 'text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-emeraldActive/15 text-emeraldActive border border-emeraldActive/30 font-semibold';
+        scalingBadge.className = 'badge badge-emerald';
         previewSub.textContent = 'Native Aspect Ratio';
-        previewSub.className = 'font-mono text-[11px] text-emeraldActive font-medium';
-        stretchArrows.classList.add('hidden');
-        hitboxSim.className = 'transition-all duration-300 px-3 py-1 rounded bg-obsidian/85 border border-panelBorder backdrop-blur-sm flex flex-col items-center z-10 scale-x-100';
       }
     }
 
@@ -431,52 +820,42 @@
 
       monitorList.forEach((mon) => {
         const isConfirming = confirmingMonitorId === mon.instance_id;
-        const card = document.createElement('div');
-        card.className = `p-3.5 rounded-xl border transition-all duration-200 ${
-          mon.enabled ? 'bg-surface border-panelBorder' : 'bg-obsidian/60 border-panelBorder/60 opacity-75'
-        }`;
-
-        const confirmHTML = isConfirming ? `
-          <div class="mt-3 pt-2.5 border-t border-panelBorder/80 flex items-center justify-between gap-2">
-            <span class="text-[11px] text-amber-400 font-medium">Disable display output?</span>
-            <div class="flex items-center gap-1.5">
-              <button type="button" onclick="cancelDisableMonitor()" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-surfaceHover hover:bg-slate-700 text-slate-300 cursor-pointer">Cancel</button>
-              <button type="button" onclick="confirmDisableMonitor('${mon.instance_id.replace(/\\/g, '\\\\')}')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-crimson hover:bg-red-500 text-white cursor-pointer">Confirm</button>
-            </div>
-          </div>
-        ` : '';
-
         const escapedId = mon.instance_id.replace(/\\/g, '\\\\');
+        const card = document.createElement('div');
+        card.className = 'mon-card' + (mon.enabled ? '' : ' disabled');
+
         card.innerHTML = `
-          <div class="flex items-start justify-between gap-3">
-            <div class="flex items-start gap-2.5 min-w-0">
-              <div class="w-8 h-8 rounded-lg shrink-0 flex items-center justify-center mt-0.5 ${
-                mon.enabled ? 'bg-emeraldActive/15 text-emeraldActive border border-emeraldActive/30' : 'bg-slate-800/70 text-slate-500 border border-panelBorder'
-              }">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <div class="mon-top">
+            <div class="mon-info">
+              <div class="mon-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <rect x="2" y="3" width="20" height="14" rx="2"/>
                   <line x1="8" y1="21" x2="16" y2="21"/>
                   <line x1="12" y1="17" x2="12" y2="21"/>
                 </svg>
               </div>
-              <div class="min-w-0">
-                <h3 class="text-xs sm:text-sm font-semibold text-white truncate">${mon.name}</h3>
-                <div class="flex items-center gap-1.5 mt-0.5">
-                  <span class="w-1.5 h-1.5 rounded-full ${mon.enabled ? 'bg-emeraldActive' : 'bg-slate-500'}"></span>
-                  <span class="text-[11px] font-medium ${mon.enabled ? 'text-emeraldActive' : 'text-slate-500'}">
-                    ${mon.enabled ? 'Enabled • Connected' : 'Disabled in Device Manager'}
-                  </span>
+              <div style="min-width:0;">
+                <div class="mon-name">${mon.name}</div>
+                <div class="mon-status">
+                  <span style="width:6px;height:6px;border-radius:50%;background:${mon.enabled ? '#10B981' : '#64748B'};"></span>
+                  <span>${mon.enabled ? 'Enabled • Connected' : 'Disabled in Device Manager'}</span>
                 </div>
               </div>
             </div>
-            <button type="button" role="switch" aria-checked="${mon.enabled}" onclick="handleMonitorToggle('${escapedId}', ${mon.enabled})" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${mon.enabled ? 'bg-emeraldActive' : 'bg-slate-700'}">
-              <span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${mon.enabled ? 'translate-x-5' : 'translate-x-0'}"></span>
+            <button type="button" class="switch ${mon.enabled ? 'on' : ''}" onclick="handleMonitorToggle('${escapedId}', ${mon.enabled})">
+              <span class="switch-knob"></span>
             </button>
           </div>
-          <div class="mt-2.5 bg-obsidian/90 border border-panelBorder/80 rounded-lg px-2.5 py-1.5 overflow-x-auto">
-            <code class="font-mono text-[10px] text-slate-400 whitespace-nowrap select-all">${mon.instance_id}</code>
-          </div>
-          ${confirmHTML}
+          <div class="mon-id-box">${mon.instance_id}</div>
+          ${isConfirming ? `
+            <div class="confirm-row">
+              <span>Disable display output?</span>
+              <div class="confirm-btns">
+                <button type="button" class="btn-xs btn-cancel" onclick="cancelDisableMonitor()">Cancel</button>
+                <button type="button" class="btn-xs btn-confirm" onclick="confirmDisableMonitor('${escapedId}')">Confirm</button>
+              </div>
+            </div>
+          ` : ''}
         `;
         container.appendChild(card);
       });
@@ -493,12 +872,10 @@
         }
         return;
       }
-
       if (monitorList.filter(m => m.enabled).length <= 1) {
         showToast('Safety Lock: Cannot disable your only active display output.', 'warning');
         return;
       }
-
       confirmingMonitorId = instanceId;
       renderMonitors();
     }
@@ -520,35 +897,17 @@
     }
 
     async function handleRefresh() {
-      const icon = document.getElementById('refresh-icon');
-      icon.classList.add('rotate-[360deg]');
-      setTimeout(() => icon.classList.remove('rotate-[360deg]'), 550);
       await Promise.all([loadResolutions(), loadMonitors(), loadHotkey()]);
     }
 
     function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
       const toast = document.createElement('div');
-      const accentColors = {
-        success: 'border-emeraldActive/50 text-emeraldActive',
-        stretch: 'border-crimson/50 text-crimson',
-        warning: 'border-amber-400/50 text-amber-400',
-        info: 'border-slate-600 text-slate-200'
-      };
-      const dotColors = {
-        success: 'bg-emeraldActive',
-        stretch: 'bg-crimson',
-        warning: 'bg-amber-400',
-        info: 'bg-sky-400'
-      };
-      toast.className = `bg-surface/95 backdrop-blur-md border ${accentColors[type] || accentColors.info} px-3.5 py-2.5 rounded-xl shadow-2xl flex items-center gap-2.5 text-xs font-medium transition-all duration-300 translate-y-2 opacity-0`;
-      toast.innerHTML = `<span class="w-2 h-2 rounded-full shrink-0 ${dotColors[type] || dotColors.info}"></span><span class="text-slate-100">${message}</span>`;
+      const dotColor = type === 'success' ? '#10B981' : type === 'stretch' ? '#FF4655' : type === 'warning' ? '#FBBF24' : '#38BDF8';
+      toast.className = 'toast';
+      toast.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${dotColor};flex-shrink:0;"></span><span>${message}</span>`;
       container.appendChild(toast);
-      requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
-      setTimeout(() => {
-        toast.classList.add('opacity-0', 'translate-y-2');
-        setTimeout(() => toast.remove(), 300);
-      }, 2600);
+      setTimeout(() => toast.remove(), 2600);
     }
 
     window.addEventListener('DOMContentLoaded', init);

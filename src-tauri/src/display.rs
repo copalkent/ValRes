@@ -33,6 +33,7 @@ pub struct ResolutionItem {
     pub category: String,
     pub max_hz: u32,
     pub active: bool,
+    pub custom: bool,
 }
 
 #[derive(Serialize)]
@@ -119,14 +120,17 @@ pub fn get_max_refresh_rate(width: u32, height: u32) -> u32 {
     }
 }
 
-pub fn get_display_state() -> Result<DisplayState, String> {
+pub fn get_display_state(custom_list: &[(u32, u32)]) -> Result<DisplayState, String> {
     let (cur_w, cur_h, cur_hz) =
         get_current_resolution().ok_or_else(|| "Could not read current display settings.".to_string())?;
     let supported = get_supported_resolutions();
 
     let mut resolutions = Vec::new();
+    let mut seen = HashSet::new();
+
     for &(label, w, h) in QUICK_LIST {
         if supported.contains(&(w, h)) || (w == cur_w && h == cur_h) {
+            seen.insert((w, h));
             resolutions.push(ResolutionItem {
                 label: label.to_string(),
                 width: w,
@@ -135,6 +139,23 @@ pub fn get_display_state() -> Result<DisplayState, String> {
                 category: classify_resolution(w, h, cur_w, cur_h).to_string(),
                 max_hz: get_max_refresh_rate(w, h),
                 active: w == cur_w && h == cur_h,
+                custom: false,
+            });
+        }
+    }
+
+    for &(w, h) in custom_list {
+        if !seen.contains(&(w, h)) {
+            seen.insert((w, h));
+            resolutions.push(ResolutionItem {
+                label: format!("{w} x {h}"),
+                width: w,
+                height: h,
+                aspect: aspect_ratio_label(w, h),
+                category: classify_resolution(w, h, cur_w, cur_h).to_string(),
+                max_hz: get_max_refresh_rate(w, h),
+                active: w == cur_w && h == cur_h,
+                custom: true,
             });
         }
     }

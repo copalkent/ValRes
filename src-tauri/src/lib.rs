@@ -1,6 +1,10 @@
 mod display;
 mod monitors;
 
+use std::ffi::OsStr;
+use std::fs;
+use std::os::windows::ffi::OsStrExt;
+use std::path::PathBuf;
 use std::ptr::null_mut;
 use std::sync::{Arc, Mutex};
 use tauri::{
@@ -14,7 +18,8 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     VK_F8, VK_F9,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetMessageW, PostThreadMessageW, MSG, WM_APP, WM_HOTKEY,
+    FindWindowW, GetMessageW, PostThreadMessageW, SetForegroundWindow, ShowWindow, MSG, SW_RESTORE,
+    WM_APP, WM_HOTKEY,
 };
 
 const WM_UPDATE_HOTKEY: u32 = WM_APP + 1;
@@ -23,6 +28,43 @@ struct AppState {
     stretch_target: Arc<Mutex<(u32, u32)>>,
     hotkey_label: Arc<Mutex<String>>,
     hotkey_thread_id: Arc<Mutex<u32>>,
+    custom_resolutions: Arc<Mutex<Vec<(u32, u32)>>>,
+    custom_res_path: PathBuf,
+}
+
+fn to_wide(s: &str) -> Vec<u16> {
+    OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
+}
+
+fn ensure_single_instance() -> bool {
+    let title = to_wide("ValRes");
+    let hwnd = unsafe { FindWindowW(null_mut(), title.as_ptr()) };
+    if !hwnd.is_null() {
+        unsafe {
+            ShowWindow(hwnd, SW_RESTORE);
+            SetForegroundWindow(hwnd);
+        }
+        return false;
+    }
+    true
+}
+
+fn load_custom_resolutions(path: &PathBuf) -> Vec<(u32, u32)> {
+    if let Ok(data) = fs::read_to_string(path) {
+        if let Ok(list) = serde_json::from_str::<Vec<(u32, u32)>>(&data) {
+            return list;
+        }
+    }
+    Vec::new()
+}
+
+fn persist_custom_resolutions(path: &PathBuf, list: &[(u32, u32)]) {
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    if let Ok(json) = serde_json::to_string_pretty(list) {
+        let _ = fs::write(path, json);
+    }
 }
 
 fn parse_hotkey(label: &str) -> (u32, u32) {
@@ -70,8 +112,9 @@ fn start_hotkey_listener(
 }
 
 #[tauri::command]
-fn get_resolutions() -> Result<display::DisplayState, String> {
-    display::get_display_state()
+fn get_resolutions(state: State<AppState>) -> Result<display::DisplayState, String> {
+    let custom = state.custom_resolutions.lock().unwrap();
+    display::get_display_state(&custom)
 }
 
 #[tauri::command]
@@ -80,6 +123,27 @@ fn apply_resolution(width: u32, height: u32, state: State<AppState>) -> Result<S
         *state.stretch_target.lock().unwrap() = (width, height);
     }
     display::set_resolution(width, height)
+}
+
+#[tauri::command]
+fn save_custom_resolution(width: u32, height: u32, state: State<AppState>) -> Result<String, String> {
+    if width < 640 || height < 480 {
+        return Err("Resolution must be at least 640 x 480.".to_string());
+    }
+    let mut list = state.custom_resolutions.lock().unwrap();
+    if !list.contains(&(width, height)) {
+        list.push((width, height));
+        persist_custom_resolutions(&state.custom_res_path, &list);
+    }
+    Ok(format!("Saved custom resolution {width} x {height}"))
+}
+
+#[tauri::command]
+fn remove_custom_resolution(width: u32, height: u32, state: State<AppState>) -> Result<String, String> {
+    let mut list = state.custom_resolutions.lock().unwrap();
+    list.retain(|&item| item != (width, height));
+    persist_custom_resolutions(&state.custom_res_path, &list);
+    Ok(format!("Removed {width} x {height}"))
 }
 
 #[tauri::command]
@@ -117,6 +181,10 @@ fn toggle_monitor(instance_id: String, enable: bool) -> Result<String, String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    if !ensure_single_instance() {
+        return;
+    }
+
     let stretch_target = Arc::new(Mutex::new((1440, 1080)));
     let hotkey_label = Arc::new(Mutex::new("F9".to_string()));
     let hotkey_thread_id = Arc::new(Mutex::new(0u32));
@@ -128,12 +196,22 @@ pub fn run() {
     );
 
     tauri::Builder::default()
-        .manage(AppState {
-            stretch_target,
-            hotkey_label,
-            hotkey_thread_id,
-        })
-        .setup(|app| {
+        .setup(move |app| {
+            let app_data = app
+                .path()
+                .app_data_dir()
+                .unwrap_or_else(|_| PathBuf::from("."));
+            let custom_res_path = app_data.join("custom_resolutions.json");
+            let custom_list = load_custom_resolutions(&custom_res_path);
+
+            app.manage(AppState {
+                stretch_target,
+                hotkey_label,
+                hotkey_thread_id,
+                custom_resolutions: Arc::new(Mutex::new(custom_list)),
+                custom_res_path,
+            });
+
             let show_i = MenuItem::with_id(app, "show", "Show ValRes", true, None::<&str>)?;
             let quit_i = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_i, &quit_i])?;
@@ -181,6 +259,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_resolutions,
             apply_resolution,
+            save_custom_resolution,
+            remove_custom_resolution,
             set_stretch_target,
             get_hotkey_config,
             set_hotkey,
